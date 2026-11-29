@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>XpenTrack</title>
+<style>
+/* ===== COLORS (change these to restyle the whole app) ===== */
+:root{
+  --bg:#f3f7f6; --card:#ffffff; --text:#14302a; --muted:#6a7f79;
+  --accent:#0f9d84; --accent-dark:#0b7a67; --danger:#e5484d; --warn:#f5a524;
+  --line:#e2eae7; color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1816; --card:#16231f; --text:#e6f2ef; --muted:#8fa6a0; --line:#26372f; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{max-width:480px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:22px;margin:4px 0 16px}
+h1 span{color:var(--accent)}
+h2{font-size:16px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.muted{color:var(--muted);font-size:13px}
+.big{font-size:32px;font-weight:700;margin:2px 0 10px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.view{display:none}
+.view.active{display:block}
+
+/* progress bar */
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar>div{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s}
+
+/* forms */
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+button:active{background:var(--accent-dark)}
+.full{width:100%;margin-top:16px}
+.toggle{display:flex;gap:10px}
+.toggle button{flex:1;background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.toggle button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.limit-row{display:flex;gap:8px;margin-top:10px}
+.limit-row input{flex:1}
+
+/* list */
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.item .info{flex:1;min-width:0}
+.item .info b{display:block;font-size:15px}
+.item .amt{font-weight:700}
+.del{background:none;color:var(--muted);padding:4px 8px;font-size:18px}
+
+/* pie chart */
+.pie{width:200px;height:200px;border-radius:50%;margin:8px auto 16px;background:var(--line)}
+.legend div{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.legend span.v{margin-left:auto;font-weight:600}
+.top{background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+
+/* compare */
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+th,td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+.up{color:var(--danger)} .down{color:var(--accent)}
+.cmp-bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.cmp-bar i{display:block;height:14px;border-radius:7px;min-width:3px}
+
+/* bottom nav */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav .inner{display:flex;width:100%;max-width:480px}
+nav button{flex:1;background:none;color:var(--muted);border-radius:0;padding:12px 4px;font-size:12px}
+nav button.on{color:var(--accent)}
+nav button b{display:block;font-size:20px}
+.empty{color:var(--muted);text-align:center;padding:16px 0;font-size:14px}
+
+/* quick add on Home */
+.quick{display:flex;gap:8px;margin-bottom:10px}
+.quick input,.quick select{flex:1}
+@keyframes pulse{
+  0%{transform:scale(1);box-shadow:0 0 0 0 rgba(15,157,132,.5)}
+  50%{transform:scale(1.04);box-shadow:0 0 0 8px rgba(15,157,132,0)}
+  100%{transform:scale(1)}
+}
+.pulse{animation:pulse .6s}
+
+/* advisor chat */
+#chat{height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.msg{max-width:90%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.45}
+.msg.bot{background:var(--bg);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.me{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#chips button{padding:7px 10px;font-size:13px;background:var(--bg);color:var(--accent);border:1px solid var(--line);border-radius:99px}
+.rep{margin:8px 0}
+#scanBtn{background:var(--bg);color:var(--text);border:1px solid var(--line);padding:12px}
+.msg label{margin:8px 0 2px}
+.scan{margin-top:6px}
+
+/* goals + upcoming */
+.goal{padding:12px 0;border-bottom:1px solid var(--line)}
+.goalhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.goalhead .info{flex:1;min-width:0}
+.goalhead .info b,.goalhead .info span{display:block}
+.ring{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring span{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:700}
+.duecard{border-color:var(--warn);background:rgba(245,165,36,.12)}
+.item .info span{display:block}
+
+/* app-styled pop-up (replaces the browser warning boxes) */
+.modal{position:fixed;inset:0;background:rgba(10,24,20,.55);align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal-box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;width:100%;max-width:360px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.modal-box h2{font-size:18px;margin:0 0 8px}
+.modal-box .muted{font-size:14px;line-height:1.5}
+.modal-box .row{margin-top:18px}
+#mInput{margin-top:12px}
+.ghost{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.danger-btn{background:var(--danger)}
+.testbar{border-color:var(--warn);background:rgba(245,165,36,.15);font-size:14px}
+
+/* over limit = red */
+.card.over{border-color:var(--danger);background:rgba(229,72,77,.1)}
+.over .big,.over #limitText{color:var(--danger)}
+.over #limitText{font-weight:600}
+
+/* month result banner */
+.verdict.bad{border-color:var(--danger);background:rgba(229,72,77,.1)}
+.verdict.good{border-color:var(--accent);background:rgba(15,157,132,.1)}
+.verdict b{font-size:20px;display:block;margin:4px 0}
+
+/* refund */
+.ref{background:var(--bg);color:var(--accent);border:1px solid var(--line);padding:4px 8px;font-size:12px}
+.item.refunded .amt,.item.refunded .info b{text-decoration:line-through;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1 id="appTitle">Xpen<span>Track</span></h1>
+
+  <div id="testBanner" class="card testbar" style="display:none"></div>
+  <div id="testPanel" class="card" style="display:none">
+    <h2>🛠 Creator test mode</h2>
+    <div class="muted">Pretend today is:</div>
+    <div class="limit-row"><input type="date" id="fakeDate"><button id="tApply">Set</button></div>
+    <div class="toggle" style="margin-top:10px"><button type="button" id="tEnd">Jump to month end</button><button type="button" id="tNext">Jump to next month</button></div>
+    <div class="toggle" style="margin-top:10px"><button type="button" id="tReal">Back to real date</button><button type="button" id="tUnlock">Unlock this month’s limit</button></div>
+    <div class="toggle" style="margin-top:10px"><button type="button" id="tDemo">Fill demo data</button><button type="button" id="tClear">Clear all data</button></div>
+    <button class="full" id="tClose">Close test panel</button>
+  </div>
+
+  <!-- ===== HOME ===== -->
+  <section class="view active" id="home">
+    <div id="verdict"></div>
+    <div id="dueBox"></div>
+    <div class="card" id="heroCard">
+      <div class="muted" id="homeMonth"></div>
+      <div class="big" id="homeTotal">₹0</div>
+      <div class="bar"><div id="limitBar"></div></div>
+      <div class="muted" id="limitText">No limit set yet</div>
+      <div class="muted" id="plannedText" style="display:none;margin-top:6px"></div>
+      <div class="limit-row" id="limitRow">
+        <input type="number" id="limitInput" placeholder="Set monthly limit (₹)" min="1">
+        <button id="saveLimit">Save</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="card" id="cashCard"><div class="muted">💵 Cash</div><b id="cashTotal">₹0</b></div>
+      <div class="card" id="upiCard"><div class="muted">📱 UPI</div><b id="upiTotal">₹0</b></div>
+    </div>
+    <div class="card">
+      <h2>Recent expenses</h2>
+      <div class="quick">
+        <input type="number" id="qAmount" placeholder="Amount (₹)" min="1" step="any">
+        <select id="qCategory"></select>
+      </div>
+      <div class="toggle" id="qMode">
+        <button type="button" data-mode="Cash" class="on">💵 Cash</button>
+        <button type="button" data-mode="UPI">📱 UPI</button>
+      </div>
+      <input type="text" id="qNote" placeholder="Note (optional)" style="margin-top:10px">
+      <button class="full" id="qAdd">+ Add expense</button>
+      <div class="muted" id="qMsg" style="text-align:center;margin:8px 0"></div>
+      <div id="recent"></div>
+    </div>
+  </section>
+
+  <!-- ===== ADD ===== -->
+  <section class="view" id="add">
+    <div class="card">
+      <h2>Add an expense</h2>
+      <label>Amount (₹)</label>
+      <input type="number" id="amount" placeholder="e.g. 120" min="1" step="any">
+      <label>Category</label>
+      <select id="category"></select>
+      <label>Paid by</label>
+      <div class="toggle" id="modeToggle">
+        <button type="button" data-mode="Cash" class="on">💵 Cash</button>
+        <button type="button" data-mode="UPI">📱 UPI</button>
+      </div>
+      <label>Note (optional)</label>
+      <input type="text" id="note" placeholder="e.g. lunch with friends">
+      <label>Date</label>
+      <input type="date" id="date">
+      <button class="full" id="saveExpense">Save expense</button>
+      <div class="muted" id="addMsg" style="margin-top:10px;text-align:center"></div>
+    </div>
+  </section>
+
+  <!-- ===== INSIGHTS ===== -->
+  <section class="view" id="insights">
+    <div class="card">
+      <h2>Where my money went</h2>
+      <input type="month" id="chartMonth">
+      <div id="chartArea"></div>
+    </div>
+    <div class="card">
+      <h2>Compare two months</h2>
+      <div class="row">
+        <div><label>Month 1</label><input type="month" id="cmpA"></div>
+        <div><label>Month 2</label><input type="month" id="cmpB"></div>
+      </div>
+      <div id="cmpArea"></div>
+    </div>
+  </section>
+
+  <!-- ===== PLAN: GOALS + UPCOMING EXPENSES ===== -->
+  <section class="view" id="plan">
+    <div class="card">
+      <h2>🎯 Saving goals</h2>
+      <div id="goalList"></div>
+      <label>Goal name</label>
+      <input type="text" id="gName" placeholder="e.g. New headphones">
+      <div class="row">
+        <div><label>Target (₹)</label><input type="number" id="gTarget" min="1" step="any"></div>
+        <div><label>By (optional)</label><input type="date" id="gBy"></div>
+      </div>
+      <button class="full" id="gAdd">+ Create goal</button>
+      <div class="muted" id="gMsg" style="text-align:center;margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>📅 Upcoming expenses</h2>
+      <div id="planList"></div>
+      <label>Amount (₹)</label>
+      <input type="number" id="pAmount" min="1" step="any" placeholder="e.g. 299">
+      <label>Category</label>
+      <select id="pCategory"></select>
+      <div class="row">
+        <div><label>Date</label><input type="date" id="pDate"></div>
+        <div><label>Paid by</label><select id="pMode"><option>Cash</option><option>UPI</option></select></div>
+      </div>
+      <label>Note (optional)</label>
+      <input type="text" id="pNote" placeholder="e.g. mobile recharge">
+      <button class="full" id="pAdd">+ Plan this expense</button>
+      <div class="muted" id="pMsg" style="text-align:center;margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- ===== ADVISOR BOT ===== -->
+  <section class="view" id="advisor">
+    <div class="card">
+      <h2>🤖 Mandy</h2>
+      <div id="chat"></div>
+      <div id="chips"></div>
+      <div class="limit-row">
+        <button id="scanBtn" title="Scan a bill">📷</button>
+        <input type="text" id="chatInput" placeholder="Ask Mandy for saving advice...">
+        <button id="chatSend">Send</button>
+      </div>
+      <input type="file" id="billFile" accept="image/*" hidden>
+    </div>
+  </section>
+</div>
+
+<nav><div class="inner">
+  <button class="on" data-view="home"><b>🏠</b>Home</button>
+  <button data-view="add"><b>➕</b>Add</button>
+  <button data-view="plan"><b>🎯</b>Plan</button>
+  <button data-view="insights"><b>📊</b>Insights</button>
+  <button data-view="advisor"><b>🤖</b>Mandy</button>
+</div></nav>
+
+<div id="modal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h2 id="mTitle"></h2>
+    <div class="muted" id="mMsg"></div>
+    <input id="mInput" style="display:none">
+    <div class="row">
+      <button type="button" id="mCancel" class="ghost">Cancel</button>
+      <button type="button" id="mOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+/* ===== SETTINGS ===== */
+const KEY = "xpentrack-data";
+const CATS = ["Food","Travel","Books/Stationery","Recharge/Bills","Entertainment","Shopping","Other"];
+const COLORS = ["#0f9d84","#3b82f6","#f59e0b","#8b5cf6","#ec4899","#ef4444","#64748b"];
+
+/* ===== TEST MODE SETTINGS (creator only) ===== */
+const CREATOR_PIN = "1234";            // change this to your own PIN
+const TEST_KEY = "xpentrack-testdate";
+let fakeDate = null;
+try { fakeDate = localStorage.getItem(TEST_KEY) || null; } catch(e){}
+const now = () => fakeDate ? new Date(fakeDate + "T12:00:00") : new Date();
+
+/* ===== DATA (saved in the browser with localStorage) ===== */
+let db = load();
+db.goals = db.goals || [];
+db.planned = db.planned || [];
+function load(){
+  try { return JSON.parse(localStorage.getItem(KEY)) || {expenses:[], limits:{}}; }
+  catch(e){ return {expenses:[], limits:{}}; }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e){}
+}
+
+/* ===== HELPERS ===== */
+const $ = id => document.getElementById(id);
+const money = n => "₹" + Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function todayStr(){ const d = now(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function monthStr(offset=0){ const d = now(); d.setDate(1); d.setMonth(d.getMonth()+offset); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,7); }
+const monthExp = m => db.expenses.filter(e => e.date.slice(0,7) === m && !e.refunded);
+const sum = list => list.reduce((t,e) => t + e.amount, 0);
+function catTotals(m){
+  const t = {};
+  monthExp(m).forEach(e => t[e.category] = (t[e.category]||0) + e.amount);
+  return t;
+}
+const colorOf = c => COLORS[Math.max(0, CATS.indexOf(c))];
+
+/* ===== HOME ===== */
+function renderHome(){
+  const m = monthStr(), list = monthExp(m), total = sum(list), limit = db.limits[m];
+  $("homeMonth").textContent = "Spent in " + new Date(m+"-01").toLocaleString("en-IN",{month:"long",year:"numeric"});
+  $("homeTotal").textContent = money(total);
+  $("cashTotal").textContent = money(sum(list.filter(e => e.mode==="Cash")));
+  $("upiTotal").textContent = money(sum(list.filter(e => e.mode==="UPI")));
+
+  const bar = $("limitBar"), hero = $("heroCard");
+  $("limitRow").style.display = limit ? "none" : "flex";   // locked once set
+  if(limit){
+    const pct = total / limit * 100, left = limit - total;
+    bar.style.width = Math.min(100,pct) + "%";
+    bar.style.background = pct >= 100 ? "var(--danger)" : pct >= 80 ? "var(--warn)" : "var(--accent)";
+    hero.classList.toggle("over", left < 0);
+    $("limitText").textContent = left >= 0
+      ? "🔒 Limit " + money(limit) + " · " + Math.round(pct) + "% used · " + money(left) + " left"
+      : "🔴 Over your limit of " + money(limit) + " by " + money(-left) + "!";
+  } else {
+    bar.style.width = "0";
+    hero.classList.remove("over");
+    $("limitText").textContent = "No limit set yet. You can set it only once for the month.";
+  }
+  $("verdict").innerHTML = verdictCard();
+
+  // upcoming (planned) expenses
+  const plannedSum = sum(db.planned.filter(p => p.date.slice(0,7) === m)), pt = $("plannedText");
+  if(plannedSum){
+    let t = "📅 " + money(plannedSum) + " planned for this month";
+    if(limit){
+      const after = limit - total - plannedSum;
+      t += after >= 0 ? " · " + money(after) + " would be left" : " · that would put you " + money(-after) + " over your limit";
+    }
+    pt.textContent = t; pt.style.display = "block";
+  } else pt.style.display = "none";
+  const due = db.planned.filter(p => p.date <= todayStr()).sort((a,b) => a.date.localeCompare(b.date));
+  $("dueBox").innerHTML = due.length ? `<div class="card duecard"><h2>⏰ Due now</h2>${due.map(planItem).join("")}</div>` : "";
+
+  const recent = [...db.expenses].sort((a,b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0,10);
+  $("recent").innerHTML = recent.length ? recent.map(e => `
+    <div class="item${e.refunded ? " refunded" : ""}">
+      <span class="dot" style="background:${colorOf(e.category)}"></span>
+      <div class="info"><b>${esc(e.category)}</b><span class="muted">${e.date} · ${e.mode}${e.note ? " · " + esc(e.note) : ""}${e.refunded ? " · ✅ refunded" : ""}</span></div>
+      <span class="amt">${money(e.amount)}</span>
+      <button class="ref" data-refund="${e.id}" title="Refund">${e.refunded ? "Undo" : "↩ Refund"}</button>
+      <button class="del" data-id="${e.id}" title="Delete">×</button>
+    </div>`).join("") : '<div class="empty">No expenses yet. Tap Add to start!</div>';
+}
+
+/* ===== POP-UP DIALOG (matches the app theme) ===== */
+// dialog({title, message, ok, cancel, danger, input}) -> true/false (or the typed text if input is given)
+function dialog({title, message, ok = "OK", cancel = "Cancel", danger = false, input = null}){
+  return new Promise(resolve => {
+    const box = $("modal"), inp = $("mInput");
+    $("mTitle").textContent = title;
+    $("mMsg").textContent = message;
+    inp.style.display = input ? "block" : "none";
+    inp.value = "";
+    if(input){ inp.type = input.type || "text"; inp.placeholder = input.placeholder || ""; }
+    $("mOk").textContent = ok;
+    $("mOk").className = danger ? "danger-btn" : "";
+    $("mCancel").textContent = cancel || "";
+    $("mCancel").style.display = cancel ? "" : "none";
+    box.style.display = "flex";
+    if(input) setTimeout(() => inp.focus(), 50);
+    const done = v => { box.style.display = "none"; inp.onkeydown = null; resolve(v); };
+    $("mOk").onclick = () => done(input ? inp.value : true);
+    $("mCancel").onclick = () => done(input ? null : false);
+    inp.onkeydown = e => { if(e.key === "Enter") $("mOk").click(); };
+  });
+}
+
+$("saveLimit").onclick = async () => {
+  const m = monthStr(), v = parseFloat($("limitInput").value);
+  if(db.limits[m] || !(v > 0)) return;     // already set, or not a valid number
+  const monthName = now().toLocaleString("en-IN", {month: "long"});
+  const yes = await dialog({
+    title: "Set your " + monthName + " limit?",
+    message: "You are setting " + money(v) + " as your spending limit for " + monthName + ". Once saved, it stays locked until next month, so double-check the amount.",
+    ok: "Yes, set my limit", cancel: "Go back"
+  });
+  if(!yes) return;
+  db.limits[m] = v; save(); renderHome();
+};
+$("recent").onclick = e => {
+  const r = e.target.dataset.refund, id = e.target.dataset.id;
+  if(r){                                    // refund / undo refund
+    const x = db.expenses.find(x => String(x.id) === r);
+    if(x){ x.refunded = !x.refunded; save(); render(); }
+    return;
+  }
+  if(!id) return;
+  db.expenses = db.expenses.filter(x => String(x.id) !== id);
+  save(); render();
+};
+
+/* ===== MONTH RESULT ("Too much expenses" / "Saved a total of") ===== */
+function verdictFor(m){
+  const limit = db.limits[m];
+  if(!limit) return null;
+  const spent = sum(monthExp(m)), diff = limit - spent;
+  return diff < 0
+    ? {bad:true, title:"Too much expenses", text:`You overspent by ${money(-diff)} (spent ${money(spent)} of ${money(limit)}).`}
+    : {bad:false, title:"Saved a total of " + money(diff), text:`You spent ${money(spent)} of your ${money(limit)} limit.`};
+}
+function verdictCard(){
+  const day = now().getDate();
+  let m = null;
+  if(day === daysInMonth()) m = monthStr();   // last day of the month
+  else if(day <= 5) m = monthStr(-1);         // first days of the next month: show last month
+  const v = m && verdictFor(m);
+  if(!v) return "";
+  return `<div class="card verdict ${v.bad ? "bad" : "good"}"><div class="muted">Month result · ${m}</div><b>${v.bad ? "🔴" : "🎉"} ${v.title}</b><div>${v.text}</div></div>`;
+}
+const vLine = m => { const v = verdictFor(m); return v ? `<div class="top"><b class="${v.bad ? "up" : "down"}">${v.title}</b><br>${v.text}</div>` : ""; };
+
+/* ===== ADD EXPENSE ===== */
+$("category").innerHTML = CATS.map(c => `<option>${c}</option>`).join("");
+$("date").value = todayStr();
+let mode = "Cash";
+$("modeToggle").onclick = e => {
+  if(!e.target.dataset.mode) return;
+  mode = e.target.dataset.mode;
+  [...$("modeToggle").children].forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+};
+$("saveExpense").onclick = () => {
+  const amount = parseFloat($("amount").value);
+  if(!(amount > 0)){ $("addMsg").textContent = "Please enter a valid amount."; return; }
+  db.expenses.push({
+    id: Date.now(), amount, mode,
+    category: $("category").value,
+    note: $("note").value.trim(),
+    date: $("date").value || todayStr()
+  });
+  save();
+  $("amount").value = ""; $("note").value = "";
+  $("addMsg").textContent = "Saved ✓";
+  render();
+  setTimeout(() => $("addMsg").textContent = "", 2000);
+};
+
+/* ===== INSIGHTS: PIE CHART ===== */
+function renderChart(){
+  const m = $("chartMonth").value || monthStr();
+  const t = catTotals(m), entries = Object.entries(t).sort((a,b) => b[1]-a[1]), total = sum(monthExp(m));
+  if(!entries.length){ $("chartArea").innerHTML = '<div class="empty">No expenses in this month.</div>'; return; }
+  let start = 0;
+  const parts = entries.map(([c,v]) => {
+    const end = start + v/total*100, s = `${colorOf(c)} ${start}% ${end}%`; start = end; return s;
+  });
+  $("chartArea").innerHTML = `
+    <div class="pie" style="background:conic-gradient(${parts.join(",")})"></div>
+    <div class="top">🏆 You spent the most on <b>${esc(entries[0][0])}</b> (${money(entries[0][1])})</div>
+    <div class="legend">${entries.map(([c,v]) => `
+      <div><span class="dot" style="background:${colorOf(c)}"></span>${esc(c)}
+      <span class="v">${money(v)} · ${Math.round(v/total*100)}%</span></div>`).join("")}</div>`;
+}
+
+/* ===== INSIGHTS: COMPARE MONTHS ===== */
+function renderCompare(){
+  const a = $("cmpA").value || monthStr(), b = $("cmpB").value || monthStr(-1);
+  const ta = catTotals(a), tb = catTotals(b);
+  const totA = sum(monthExp(a)), totB = sum(monthExp(b));
+  if(!totA && !totB){ $("cmpArea").innerHTML = '<div class="empty">No data for these months yet.</div>'; return; }
+  const cats = CATS.filter(c => ta[c] || tb[c]);
+  const maxT = Math.max(totA, totB, 1);
+  const diff = totA - totB;
+  const msg = diff > 0 ? `You spent <b class="up">${money(diff)} more</b> in ${a} than in ${b}.`
+            : diff < 0 ? `You spent <b class="down">${money(-diff)} less</b> in ${a} than in ${b}. Nice!`
+            : "Spending was exactly the same.";
+  $("cmpArea").innerHTML = `
+    <div class="cmp-bar"><span style="width:62px">${a}</span><i style="width:${totA/maxT*55}%;background:var(--accent)"></i>${money(totA)}</div>
+    <div class="cmp-bar"><span style="width:62px">${b}</span><i style="width:${totB/maxT*55}%;background:#3b82f6"></i>${money(totB)}</div>
+    <div class="top">${msg}</div>
+    <table>
+      <tr><th>Category</th><th>${a}</th><th>${b}</th><th>Change</th></tr>
+      ${cats.map(c => { const x = ta[c]||0, y = tb[c]||0, d = x-y;
+        return `<tr><td>${esc(c)}</td><td>${money(x)}</td><td>${money(y)}</td><td class="${d>0?"up":"down"}">${d>0?"+":""}${money(d)}</td></tr>`; }).join("")}
+    </table>`;
+}
+$("chartMonth").value = monthStr();
+$("cmpA").value = monthStr();
+$("cmpB").value = monthStr(-1);
+["chartMonth"].forEach(id => $(id).onchange = renderChart);
+["cmpA","cmpB"].forEach(id => $(id).onchange = renderCompare);
+
+/* ===== NAVIGATION ===== */
+document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b === btn));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === btn.dataset.view));
+  render();
+  window.scrollTo(0,0);
+});
+
+function render(){ renderHome(); renderChart(); renderCompare(); renderPlan(); }
+
+/* ===== QUICK ADD (Home screen) ===== */
+$("qCategory").innerHTML = CATS.map(c => `<option>${c}</option>`).join("");
+let qMode = "Cash";
+$("qMode").onclick = e => {
+  if(!e.target.dataset.mode) return;
+  qMode = e.target.dataset.mode;
+  [...$("qMode").children].forEach(b => b.classList.toggle("on", b.dataset.mode === qMode));
+};
+function quickAdd(){
+  const amount = parseFloat($("qAmount").value);
+  if(!(amount > 0)){ $("qMsg").textContent = "Enter a valid amount."; return; }
+  db.expenses.push({
+    id: Date.now(), amount, mode: qMode,
+    category: $("qCategory").value,
+    note: $("qNote").value.trim(),
+    date: todayStr()
+  });
+  save();
+  $("qAmount").value = ""; $("qNote").value = ""; $("qMsg").textContent = "";
+  render();
+  const card = $(qMode === "Cash" ? "cashCard" : "upiCard");
+  card.classList.remove("pulse");
+  void card.offsetWidth;
+  card.classList.add("pulse");
+}
+$("qAdd").onclick = quickAdd;
+$("qAmount").onkeydown = e => { if(e.key === "Enter") quickAdd(); };
+
+/* ===== ADVISOR BOT ===== */
+// How much a student could realistically cut per category (0.2 = 20%). Edit these!
+const CUT = {"Food":.2,"Travel":.15,"Books/Stationery":0,"Recharge/Bills":.1,"Entertainment":.4,"Shopping":.4,"Other":.3};
+const TIPS = [
+  "Pay yourself first: set aside 10-20% of your pocket money the day you get it, then spend the rest.",
+  "Carry lunch or eat at the canteen a few days a week. Daily cafe food adds up faster than almost anything else.",
+  "Keep your student ID handy. Bus and metro passes, software, OTT plans and many shops give student discounts.",
+  "Buy second-hand or share textbooks, and use the library. Notes and PDFs from seniors save a lot too.",
+  "UPI feels painless, so wait 24 hours before any non-essential purchase above ₹500.",
+  "Withdraw a fixed weekly amount of cash for fun spending. When it is finished, you stop.",
+  "Choose a longer-validity recharge plan and cancel subscriptions you do not use.",
+  "Share cabs and autos with friends, or take a monthly pass. Walk the short distances."
+];
+let tipIdx = 0;
+const daysInMonth = () => { const d = now(); return new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); };
+
+function say(html, who = "bot"){
+  const d = document.createElement("div");
+  d.className = "msg " + who;
+  d.innerHTML = html;
+  $("chat").appendChild(d);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+function botStatus(){
+  const m = monthStr(), total = sum(monthExp(m));
+  if(!total) return "You have not added any expenses this month yet. Add a few and I can give you proper advice.";
+  const day = now().getDate(), dim = daysInMonth(), proj = total/day*dim, limit = db.limits[m];
+  const top = Object.entries(catTotals(m)).sort((a,b) => b[1]-a[1])[0];
+  let s = `This month you have spent <b>${money(total)}</b> (about ${money(total/day)} per day). Your biggest category is <b>${esc(top[0])}</b> at ${money(top[1])}. At this pace you will spend about <b>${money(proj)}</b> by month end.`;
+  if(!limit) return s + " Set a monthly limit on the Home screen so I can track it for you.";
+  if(total >= limit) return s + ` You have already crossed your limit of ${money(limit)}, so spend only on must-haves for the rest of the month.`;
+  const perDay = (limit-total) / Math.max(1, dim-day);
+  return s + (proj > limit
+    ? ` That is over your limit of ${money(limit)}. Try to keep to about ${money(perDay)} per day from now on.`
+    : ` That is within your limit of ${money(limit)}. Keep going!`);
+}
+
+function botCut(){
+  const t = catTotals(monthStr());
+  const rows = Object.entries(t).filter(([c]) => CUT[c] > 0).sort((a,b) => b[1]*CUT[b[0]] - a[1]*CUT[a[0]]).slice(0,3);
+  if(!rows.length) return "Add some expenses first and I will show you where to cut.";
+  return "Your best places to save this month:<br>" + rows.map(([c,v]) =>
+    `• <b>${esc(c)}</b>: cut about ${Math.round(CUT[c]*100)}% to save ${money(v*CUT[c])}`).join("<br>");
+}
+
+// The month report chart: what you spent vs the least you could have spent
+function botReport(m = monthStr()){
+  const t = catTotals(m), cats = CATS.filter(c => t[c]);
+  if(!cats.length) return "There is no data for " + m + " yet.";
+  const max = Math.max(...cats.map(c => t[c]));
+  let actual = 0, possible = 0;
+  const rows = cats.map(c => {
+    const a = t[c], p = a * (1 - CUT[c]);
+    actual += a; possible += p;
+    return `<div class="rep"><div class="muted">${esc(c)}</div>
+      <div class="cmp-bar"><i style="width:${a/max*55}%;background:var(--accent)"></i>${money(a)}</div>
+      <div class="cmp-bar"><i style="width:${p/max*55}%;background:#3b82f6"></i>${money(p)}</div></div>`;
+  }).join("");
+  return `<b>Month report for ${m}</b>
+    <div class="muted">Green = what you spent · Blue = the least you could have spent</div>${rows}
+    <div class="top">You spent ${money(actual)}. With smarter choices it could have been about <b>${money(possible)}</b>, saving around <b class="down">${money(actual-possible)}</b>.</div>
+    ${vLine(m)}
+    <div class="muted">These are estimates based on typical student saving rates, not exact amounts.</div>`;
+}
+
+function botReply(q){
+  const s = q.toLowerCase();
+  if(/scan|receipt|\bbill\b|\bphoto\b/.test(s)) return "Tap the 📷 button next to the message box and pick a photo of your bill. I will read the amount, guess the type of expense, and you just confirm.";
+  if(/report|chart|least|month end|end of/.test(s)) return /last|previous/.test(s) ? botReport(monthStr(-1)) : botReport();
+  if(/\bcut\b|reduce|where|\bless\b/.test(s)) return botCut();
+  if(/how|doing|status|limit|budget|track/.test(s)) return botStatus();
+  if(/food|\beat\b|canteen|lunch/.test(s)) return TIPS[1];
+  if(/upi|cash/.test(s)) return TIPS[4] + " " + TIPS[5];
+  if(/book|study/.test(s)) return TIPS[3];
+  if(/recharge|\bdata\b|subscription|ott/.test(s)) return TIPS[6];
+  if(/travel|bus|cab|auto|metro/.test(s)) return TIPS[7];
+  if(/tip|advice|save|saving|money/.test(s)) return TIPS[tipIdx++ % TIPS.length];
+  if(/^(hi|hello|hey)/.test(s)) return "Hi! I am Mandy, your saving buddy. Ask me for tips, or tap one of the buttons below.";
+  return "I can help with saving tips, how you are doing this month, where to cut, and your month report. Try one of the buttons below.";
+}
+
+function ask(q){
+  if(!q.trim()) return;
+  say(esc(q), "me");
+  setTimeout(() => say(botReply(q)), 350);
+}
+$("chips").innerHTML = ["📷 Scan a bill","Saving tips","How am I doing?","Where can I cut?","Month report","Last month report"]
+  .map(c => `<button type="button">${c}</button>`).join("");
+$("chips").onclick = e => {
+  if(e.target.tagName !== "BUTTON") return;
+  if(e.target.textContent.includes("Scan")) $("billFile").click();
+  else ask(e.target.textContent);
+};
+$("chatSend").onclick = () => { ask($("chatInput").value); $("chatInput").value = ""; };
+$("chatInput").onkeydown = e => { if(e.key === "Enter") $("chatSend").click(); };
+
+/* ===== BILL SCANNER (Mandy reads a photo of your bill) ===== */
+// Words that help Mandy guess the type of expense. Add your own words here!
+const KEYS = {
+  "Food": "restaurant|cafe|coffee|pizza|burger|biryani|canteen|mess|swiggy|zomato|bakery|snacks?|dosa|tea|juice|food|dhaba|sweets?|thali|kitchen",
+  "Travel": "uber|ola|rapido|metro|bus|fuel|petrol|diesel|irctc|train|cab|auto|taxi|fare|railway",
+  "Books/Stationery": "books?|stationery|xerox|photocopy|print|printing|notebook|library|exam",
+  "Recharge/Bills": "recharge|jio|airtel|vodafone|bsnl|electricity|broadband|wifi|dth|prepaid|postpaid|data pack",
+  "Entertainment": "cinema|movie|pvr|inox|bookmyshow|netflix|hotstar|spotify|game|gaming|concert",
+  "Shopping": "mart|store|mall|fashion|clothing|amazon|flipkart|myntra|apparel|shirt|shoes|dmart|supermarket|garments|jeans"
+};
+
+function findCategory(text){
+  let best = "Other", top = 0;
+  for(const [c, k] of Object.entries(KEYS)){
+    const n = (text.match(new RegExp("\\b(?:" + k + ")\\b", "gi")) || []).length;
+    if(n > top){ top = n; best = c; }
+  }
+  return best;
+}
+
+function findAmount(text){
+  const nums = line => (line.match(/\d[\d,]*\.?\d*/g) || [])
+    .map(x => ({raw: x, v: parseFloat(x.replace(/,/g, ""))}))
+    .filter(n => n.v > 0 && n.v < 100000 && n.raw.replace(/\D/g, "").length <= 7);
+  const lines = text.split("\n");
+  let best = null;
+  // 1) look for lines that say total / amount / payable
+  lines.forEach(l => {
+    if(/total|amount|payable|net\s*pay|to\s*pay|paid/i.test(l) && !/sub\s*-?total|tax|gst|discount|saving/i.test(l))
+      nums(l).forEach(n => { if(best === null || n.v > best) best = n.v; });
+  });
+  if(best) return best;
+  // 2) otherwise take the biggest price-like number
+  const all = lines.flatMap(nums);
+  const dec = all.filter(n => /\.\d{1,2}$/.test(n.raw));
+  const pool = dec.length ? dec : all.filter(n => !(n.v >= 1900 && n.v <= 2100));
+  return pool.length ? Math.max(...pool.map(n => n.v)) : null;
+}
+
+function scanCard(amount, cat){
+  say(`I read your bill 🧾 Please check the details:
+    <div class="scan">
+      <label>Amount (₹)</label>
+      <input type="number" class="sAmt" step="any" value="${amount === null ? "" : amount}" placeholder="Could not read, type it">
+      <label>Type of expense</label>
+      <select class="sCat">${CATS.map(c => `<option${c === cat ? " selected" : ""}>${c}</option>`).join("")}</select>
+      <div class="toggle" style="margin-top:10px">
+        <button type="button" data-save="Cash">💵 Add as Cash</button>
+        <button type="button" data-save="UPI">📱 Add as UPI</button>
+      </div>
+    </div>`);
+}
+
+$("chat").onclick = e => {
+  const mode = e.target.dataset.save;
+  if(!mode) return;
+  const box = e.target.closest(".scan");
+  const amount = parseFloat(box.querySelector(".sAmt").value);
+  const category = box.querySelector(".sCat").value;
+  if(!(amount > 0)){ say("Please type the amount first."); return; }
+  db.expenses.push({id: Date.now(), amount, mode, category, note: "Scanned bill", date: todayStr()});
+  save(); render();
+  box.querySelectorAll("button").forEach(b => b.disabled = true);
+  say(`Done! Added ${money(amount)} under <b>${esc(category)}</b>, paid by ${mode} ✅`);
+};
+
+$("scanBtn").onclick = () => $("billFile").click();
+$("billFile").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if(!f) return;
+  say(`<img src="${URL.createObjectURL(f)}" alt="your bill" style="max-width:100%;border-radius:8px">`, "me");
+  if(typeof Tesseract === "undefined"){
+    say("I could not load my bill reader. Please connect to the internet, refresh the page and try again.");
+    return;
+  }
+  say("Reading your bill... this can take 10-20 seconds ⏳");
+  try{
+    const r = await Tesseract.recognize(f, "eng");
+    const text = r.data.text || "";
+    if(!text.trim()){ say("I could not find any text in that photo. Try a clearer, well-lit picture."); return; }
+    scanCard(findAmount(text), findCategory(text));
+  }catch(err){
+    say("Sorry, I could not read that bill. Try a clearer photo, or add the expense by hand.");
+  }
+};
+
+/* ===== SAVING GOALS + UPCOMING EXPENSES ===== */
+$("pCategory").innerHTML = CATS.map(c => `<option>${c}</option>`).join("");
+
+function dueLabel(date){
+  const diff = Math.round((new Date(date + "T12:00:00") - new Date(todayStr() + "T12:00:00")) / 86400000);
+  if(diff < 0) return {due: true, text: "Overdue by " + (-diff) + (diff === -1 ? " day" : " days")};
+  if(diff === 0) return {due: true, text: "Due today"};
+  if(diff === 1) return {due: false, text: "Tomorrow"};
+  return {due: false, text: "In " + diff + " days"};
+}
+function planItem(p){
+  const d = dueLabel(p.date);
+  return `<div class="item">
+    <span class="dot" style="background:${colorOf(p.category)}"></span>
+    <div class="info"><b>${esc(p.category)}</b><span class="muted">${p.date} · ${p.mode}${p.note ? " · " + esc(p.note) : ""}</span>
+      <span class="${d.due ? "up" : "muted"}" style="font-size:12px">${d.text}</span></div>
+    <span class="amt">${money(p.amount)}</span>
+    <button class="ref" data-paid="${p.id}">✅ Paid</button>
+    <button class="del" data-pdel="${p.id}" title="Remove">×</button>
+  </div>`;
+}
+function goalCard(g){
+  const pct = Math.min(100, g.saved / g.target * 100), done = g.saved >= g.target;
+  let hint = money(g.target - g.saved) + " to go";
+  if(done) hint = "🎉 Goal reached!";
+  else if(g.by){
+    const end = new Date(g.by + "T12:00:00"), days = Math.max(1, Math.ceil((end - now()) / 86400000));
+    hint = end < now() ? "The date has passed. Keep going!" : "Save about " + money((g.target - g.saved) / days) + " per day to finish by " + g.by;
+  }
+  return `<div class="goal">
+    <div class="goalhead">
+      <div class="ring" style="background:conic-gradient(var(--accent) ${pct * 3.6}deg, var(--line) 0)"><span>${Math.round(pct)}%</span></div>
+      <div class="info"><b>${esc(g.name)}</b><span class="muted">${money(g.saved)} of ${money(g.target)}</span><span class="muted">${hint}</span></div>
+      <button class="del" data-gdel="${g.id}" title="Delete goal">×</button>
+    </div>
+    <div class="limit-row">
+      <input type="number" class="gAmt" min="1" step="any" placeholder="Amount (₹)">
+      <button data-gadd="${g.id}">Add</button>
+      <button class="ghost" data-gtake="${g.id}">Take out</button>
+    </div>
+  </div>`;
+}
+function renderPlan(){
+  $("goalList").innerHTML = db.goals.length ? db.goals.map(goalCard).join("") : '<div class="empty">No goals yet. Create your first one below!</div>';
+  const list = [...db.planned].sort((a,b) => a.date.localeCompare(b.date));
+  $("planList").innerHTML = list.length ? list.map(planItem).join("") : '<div class="empty">Nothing planned yet. Add an upcoming expense below.</div>';
+  $("pDate").min = todayStr();
+  if(!$("pDate").value) $("pDate").value = todayStr();
+}
+
+$("gAdd").onclick = () => {
+  const name = $("gName").value.trim(), target = parseFloat($("gTarget").value);
+  if(!name || !(target > 0)){ $("gMsg").textContent = "Please add a name and a target amount."; return; }
+  db.goals.push({id: Date.now(), name, target, saved: 0, by: $("gBy").value || ""});
+  save();
+  $("gName").value = ""; $("gTarget").value = ""; $("gBy").value = ""; $("gMsg").textContent = "";
+  render();
+};
+$("pAdd").onclick = () => {
+  const amount = parseFloat($("pAmount").value), date = $("pDate").value;
+  if(!(amount > 0) || !date){ $("pMsg").textContent = "Please add an amount and a date."; return; }
+  db.planned.push({id: Date.now(), amount, category: $("pCategory").value, mode: $("pMode").value, note: $("pNote").value.trim(), date});
+  save();
+  $("pAmount").value = ""; $("pNote").value = ""; $("pMsg").textContent = "Planned ✓";
+  render();
+  setTimeout(() => $("pMsg").textContent = "", 2000);
+};
+
+async function celebrate(g, mark){
+  const title = mark === 100 ? "Goal reached! 🎉" : mark + "% of the way there! 🎉";
+  const msg = mark === 100
+    ? "You saved all " + money(g.target) + " for " + g.name + ". Amazing discipline!"
+    : "You have saved " + money(g.saved) + " of " + money(g.target) + " for " + g.name + ". Keep it up!";
+  say("🎯 <b>" + esc(title) + "</b> " + esc(msg));
+  await dialog({title, message: msg, ok: "Yay!", cancel: null});
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target, d = t.dataset || {};
+  if(d.paid){                                   // upcoming expense -> real expense
+    const p = db.planned.find(x => String(x.id) === d.paid);
+    if(!p) return;
+    db.expenses.push({id: Date.now(), amount: p.amount, mode: p.mode, category: p.category, note: p.note || "Planned expense", date: todayStr()});
+    db.planned = db.planned.filter(x => x !== p);
+    save(); render();
+  } else if(d.pdel){
+    db.planned = db.planned.filter(x => String(x.id) !== d.pdel);
+    save(); render();
+  } else if(d.gdel){
+    const g = db.goals.find(x => String(x.id) === d.gdel);
+    if(!g) return;
+    const yes = await dialog({title: "Delete this goal?", message: "“" + g.name + "” and the " + money(g.saved) + " you saved in it will be removed from the app.", ok: "Yes, delete", cancel: "Keep it", danger: true});
+    if(yes){ db.goals = db.goals.filter(x => x !== g); save(); render(); }
+  } else if(d.gadd || d.gtake){
+    const g = db.goals.find(x => String(x.id) === (d.gadd || d.gtake));
+    const amt = parseFloat(t.closest(".goal").querySelector(".gAmt").value);
+    if(!g || !(amt > 0)) return;
+    const before = g.saved / g.target * 100;
+    g.saved = d.gadd ? g.saved + amt : Math.max(0, g.saved - amt);
+    save(); render();
+    const after = g.saved / g.target * 100;
+    const mark = [100, 75, 50, 25].find(k => before < k && after >= k);
+    if(mark) celebrate(g, mark);
+  }
+});
+
+/* ===== CREATOR TEST MODE ===== */
+// Open it: tap the XpenTrack title 5 times quickly, then enter CREATOR_PIN.
+const ymd = d => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function showBanner(){
+  const b = $("testBanner");
+  b.style.display = fakeDate ? "block" : "none";
+  b.innerHTML = fakeDate ? "🛠 TEST MODE: the app thinks today is <b>" + fakeDate + "</b>" : "";
+}
+function setFake(d){
+  fakeDate = d || null;
+  try { d ? localStorage.setItem(TEST_KEY, d) : localStorage.removeItem(TEST_KEY); } catch(e){}
+  showBanner(); render();
+}
+let taps = 0, tapTimer;
+$("appTitle").onclick = async () => {
+  taps++; clearTimeout(tapTimer); tapTimer = setTimeout(() => taps = 0, 2000);
+  if(taps >= 5){
+    taps = 0;
+    const pin = await dialog({title:"Creator access", message:"Enter your PIN to open test mode.", ok:"Open", cancel:"Cancel", input:{type:"password", placeholder:"PIN"}});
+    if(pin === null) return;
+    if(pin === CREATOR_PIN){
+      $("fakeDate").value = fakeDate || todayStr();
+      $("testPanel").style.display = "block";
+    } else {
+      await dialog({title:"That PIN is not right", message:"Please try again.", ok:"OK", cancel:null});
+    }
+  }
+};
+$("tApply").onclick = () => { if($("fakeDate").value) setFake($("fakeDate").value); };
+$("tEnd").onclick = () => { const n = now(); const d = new Date(n.getFullYear(), n.getMonth()+1, 0); setFake(ymd(d)); $("fakeDate").value = ymd(d); };
+$("tNext").onclick = () => { const n = now(); const d = new Date(n.getFullYear(), n.getMonth()+1, 1); setFake(ymd(d)); $("fakeDate").value = ymd(d); };
+$("tReal").onclick = () => { setFake(null); $("fakeDate").value = todayStr(); };
+$("tUnlock").onclick = () => { delete db.limits[monthStr()]; save(); render(); };
+$("tClear").onclick = async () => {
+  if(!await dialog({title:"Clear everything?", message:"This deletes all your expenses and limits. It cannot be undone.", ok:"Yes, clear it", cancel:"Keep my data", danger:true})) return;
+  db = {expenses:[], limits:{}, goals:[], planned:[]}; save(); render();
+};
+$("tDemo").onclick = async () => {
+  if(!await dialog({title:"Load demo data?", message:"This replaces your current expenses with sample ones so you can try out the app.", ok:"Load demo data", cancel:"Cancel"})) return;
+  const prev = monthStr(-1), cur = monthStr();
+  // [day, category, amount, mode]   previous month = under limit, this month = over limit
+  const P = [[2,"Food",450,"UPI"],[5,"Travel",300,"Cash"],[8,"Books/Stationery",400,"UPI"],[12,"Entertainment",350,"UPI"],[15,"Recharge/Bills",299,"UPI"],[19,"Food",300,"Cash"],[23,"Shopping",301,"UPI"]];
+  const C = [[1,"Food",500,"Cash"],[2,"Travel",400,"UPI"],[3,"Entertainment",700,"UPI"],[4,"Shopping",900,"UPI"],[5,"Food",400,"Cash"],[6,"Recharge/Bills",299,"UPI"],[7,"Books/Stationery",201,"Cash"]];
+  const mk = (m, list, k) => list.map((x,i) => ({id: Date.now()+k+i, date: m+"-"+String(x[0]).padStart(2,"0"), category: x[1], amount: x[2], mode: x[3], note: "demo"}));
+  const inDays = n => { const d = now(); d.setDate(d.getDate() + n); return ymd(d); };
+  db = {expenses: [...mk(prev,P,0), ...mk(cur,C,100)], limits: {[prev]: 3000, [cur]: 3000},
+        goals: [{id: Date.now()+500, name: "New headphones", target: 3000, saved: 1200, by: inDays(60)}],
+        planned: [{id: Date.now()+600, amount: 299, category: "Recharge/Bills", mode: "UPI", note: "Mobile recharge", date: todayStr()},
+                  {id: Date.now()+601, amount: 450, category: "Entertainment", mode: "UPI", note: "Movie with friends", date: inDays(5)}]};
+  save(); render();
+};
+$("tClose").onclick = () => { $("testPanel").style.display = "none"; };
+showBanner();
+
+say("Hi! I am Mandy 🤖 I look at your expenses and give simple money tips for students. Tap a button or type a question.");
+if(now().getDate() >= daysInMonth() - 4){   // last 5 days of the month
+  say("The month is almost over, so here is your report:");
+  say(botReport());
+}
+
+render();
+</script>
+</body>
+</html>
